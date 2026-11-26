@@ -1,0 +1,44 @@
+# Projeto do Xcode gerado com `xcodegen generate` (não edite o .xcodeproj à mão).
+name: ReadToMe
+options:
+  bundleIdPrefix: br.dev.jorgesouza
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  KokoroPT:
+    path: Packages/KokoroPT
+targets:
+  ReadToMe:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: ["Web"]
+      - path: App/Web/estante-falante.html
+        buildPhase: resources
+      - path: App/Web/jszip.min.js
+        buildPhase: resources
+      # pastas copiadas inteiras para o app (o KokoroTTS procura por estes nomes)
+      - path: Resources/espeak-ng-data
+        type: folder
+        buildPhase: resources
+      - path: Resources/kokoro
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: KokoroPT
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Estante Falante
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        LSSupportsOpeningDocumentsInPlace: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.dev.jorgesouza.readtome
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic

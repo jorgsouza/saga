@@ -1,0 +1,891 @@
+<title>Estante Falante</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Instrument+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* Layout: estante em grade de capas; leitor de tela cheia paginado com colunas CSS (2 páginas no desktop), barra de voz no rodapé. */
+:root{
+  --bg:#eceef1; --panel:#ffffff; --ink:#1b2129; --muted:#5f6874; --line:#d5dae1;
+  --accent:#28598c; --accent-ink:#ffffff; --hl:rgba(40,89,140,.15); --danger:#b23a32;
+  --paper:#ffffff; --paper-ink:#1c1c1c;
+  --f-ui:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-book:"Literata",Georgia,"Times New Roman",serif;
+  --fs:19px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121519; --panel:#1b1f25; --ink:#e6e9ed; --muted:#9aa3ae; --line:#2c333c;
+  --accent:#86b5e3; --accent-ink:#0d1621; --hl:rgba(134,181,227,.2); --danger:#ef7a70;
+  --paper:#16191e; --paper-ink:#dcdcd8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121519; --panel:#1b1f25; --ink:#e6e9ed; --muted:#9aa3ae; --line:#2c333c;
+  --accent:#86b5e3; --accent-ink:#0d1621; --hl:rgba(134,181,227,.2); --danger:#ef7a70;
+  --paper:#16191e; --paper-ink:#dcdcd8; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+/* Fora da claude.ai (app e Mac) não há o esqueleto que zera a margem e respeita as bordas do iPhone. */
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.5}
+#app{height:100%}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{border-color:var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+select.sel{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 10px;font-size:13px;max-width:180px}
+
+/* estante */
+.shelf{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px;min-height:100%}
+.shelf-head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+.shelf-head h1{font:600 clamp(28px,4vw,38px)/1.1 var(--f-book);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.shelf-head p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:14px 16px;color:var(--muted);text-align:center;margin-bottom:24px;font-size:14px}
+@media (hover:none){.drop{display:none}}
+/* invisível mas presente: no iOS um <input type=file> com display:none não abre pelo click() */
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.drop.on{border-color:var(--accent);color:var(--ink);background:var(--hl)}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:28px 22px}
+.book{display:flex;flex-direction:column;gap:8px;min-width:0}
+.open{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:8px;border-radius:6px}
+.open:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.cover{aspect-ratio:2/3;width:100%;max-width:100%;border-radius:4px 8px 8px 4px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 22px rgba(10,20,40,.16);position:relative;background:var(--panel)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover::after{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:linear-gradient(90deg,rgba(0,0,0,.22),transparent)}
+.gen{width:100%;height:100%;padding:16px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+.gen b{font:600 17px/1.2 var(--f-book);overflow-wrap:anywhere}
+.gen small{font-size:12px;opacity:.85}
+.btitle{font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bauth{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tagx{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--hl);color:var(--ink)}
+.rm{all:unset;cursor:pointer;font-size:12px;color:var(--muted);padding:2px 4px;border-radius:4px}
+.rm:hover{color:var(--danger)}
+.rm.warn{color:var(--danger);font-weight:600}
+.rm:focus-visible{outline:2px solid var(--accent)}
+
+/* leitor */
+.reader{height:100%;display:flex;flex-direction:column;background:var(--paper);color:var(--paper-ink)}
+.reader[data-paper="white"]{--paper:#ffffff;--paper-ink:#1c1c1c;--hl:rgba(40,89,140,.15)}
+.reader[data-paper="sepia"]{--paper:#f3ead6;--paper-ink:#45372a;--hl:rgba(150,95,30,.18)}
+.reader[data-paper="night"]{--paper:#0f1012;--paper-ink:#c9c9c4;--hl:rgba(134,181,227,.2)}
+.rbar,.rfoot,.pagearea{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.rbar{display:flex;align-items:center;gap:8px;padding-block:10px 6px}
+.rbar .btn{background:transparent;color:var(--paper-ink);border-color:transparent}
+.rbar .btn:hover{border-color:color-mix(in srgb,var(--paper-ink) 25%,transparent)}
+.rtitle{flex:1;min-width:0;text-align:center;font-size:13px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pagearea{flex:1;min-height:0;display:flex;align-items:stretch;gap:4px;padding-block:6px}
+.turn{all:unset;cursor:pointer;width:36px;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px;opacity:.35;border-radius:8px}
+.turn:hover{opacity:.8}
+.turn:focus-visible{outline:2px solid var(--accent)}
+.clip{flex:1;min-width:0;overflow:hidden;position:relative;touch-action:pan-y}
+.flow{position:relative;column-fill:auto;font-family:var(--f-book);font-size:var(--fs);line-height:1.62;transition:transform .32s cubic-bezier(.3,.7,.3,1);overflow-wrap:break-word;hyphens:auto}
+.chap p{margin:0 0 .85em}
+.chap h1,.chap h2,.chap h3,.chap h4{font-weight:600;line-height:1.25;margin:.4em 0 .8em;break-after:avoid;text-wrap:balance}
+.chap h1{font-size:1.55em}.chap h2{font-size:1.32em}.chap h3{font-size:1.15em}
+.chap img,.chap svg{max-width:100%;max-height:calc(var(--colh) - 1.5em);height:auto;display:block;margin:.8em auto;break-inside:avoid;object-fit:contain}
+.chap a{color:var(--accent)}
+.chap blockquote{margin:0 0 .85em 1.2em;font-style:italic}
+.chap pre{white-space:pre-wrap;font-size:.85em}
+.chap table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;font-size:.9em}
+.chap td,.chap th{padding:3px 6px;border-bottom:1px solid color-mix(in srgb,var(--paper-ink) 18%,transparent)}
+.chap hr{border:0;text-align:center;margin:1em 0}
+.chap hr::after{content:"⁂";opacity:.5}
+.speaking{background:var(--hl);border-radius:3px;box-shadow:0 0 0 3px var(--hl)}
+.rfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding-block:6px 12px;font-size:13px}
+.where{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 220px;opacity:.8;font-variant-numeric:tabular-nums}
+.where span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bar{flex:none;width:90px;height:4px;border-radius:4px;background:color-mix(in srgb,var(--paper-ink) 14%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.voice{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.voice .sel{background:transparent;color:var(--paper-ink);border-color:color-mix(in srgb,var(--paper-ink) 22%,transparent)}
+.voice .btn:not(.pri){background:transparent;color:var(--paper-ink);border-color:color-mix(in srgb,var(--paper-ink) 22%,transparent)}
+
+/* diálogos */
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:0;width:min(440px,calc(100vw - 32px));max-height:min(80vh,640px)}
+dialog::backdrop{background:rgba(8,12,18,.4)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.dh h2{font:600 17px var(--f-book);margin:0}
+.toc{list-style:none;margin:0;padding:8px}
+.toc button{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;font-size:14px}
+.toc button:hover,.toc button[aria-current="true"]{background:var(--hl)}
+.toc button[aria-current="true"]{font-weight:600}
+.toc button:focus-visible{outline:2px solid var(--accent)}
+.set{padding:16px;display:flex;flex-direction:column;gap:18px}
+.set h3{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sw{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);font:600 15px var(--f-book)}
+.sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:calc(100vw - 32px);z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+@media (max-width:600px){.turn{display:none}.voice{width:100%}.rbar .lbl{display:none}}
+@media (prefers-reduced-motion: reduce){.flow{transition:none}}
+</style>
+
+<div id="app">
+  <section id="shelf" class="shelf" aria-label="Estante">
+    <header class="shelf-head">
+      <div>
+        <h1>Estante Falante</h1>
+        <p>Abra os EPUBs do seu computador, leia como num livro e toque em Ouvir para a página ler para você. Os arquivos ficam só neste navegador.</p>
+      </div>
+      <button class="btn pri" id="addBtn" type="button">＋ Adicionar EPUB</button>
+      <input id="file" class="vh" type="file" accept=".epub,application/epub+zip" multiple tabindex="-1" aria-hidden="true">
+    </header>
+    <div class="drop" id="drop">Ou arraste arquivos .epub para cá</div>
+    <ul class="grid" id="grid"></ul>
+  </section>
+
+  <section id="reader" class="reader" hidden aria-label="Leitor">
+    <header class="rbar">
+      <button class="btn" id="back" type="button" aria-label="Voltar para a estante">← <span class="lbl">Estante</span></button>
+      <div class="rtitle" id="rtitle"></div>
+      <button class="btn" id="tocBtn" type="button" aria-label="Sumário">☰ <span class="lbl">Sumário</span></button>
+      <button class="btn" id="setBtn" type="button" aria-label="Texto e cor da página">Aa</button>
+    </header>
+    <div class="pagearea">
+      <button class="turn" id="prevBtn" type="button" aria-label="Página anterior">‹</button>
+      <div class="clip" id="clip"><div class="flow" id="flow"></div></div>
+      <button class="turn" id="nextBtn" type="button" aria-label="Próxima página">›</button>
+    </div>
+    <footer class="rfoot">
+      <div class="where"><span id="where"></span><span class="bar"><i id="prog"></i></span><span id="pct"></span></div>
+      <div class="voice">
+        <button class="btn pri" id="play" type="button" disabled>▶ Ouvir</button>
+        <button class="btn" id="stopBtn" type="button" hidden>■ Parar</button>
+        <select class="sel" id="rate" aria-label="Velocidade da voz">
+          <option value="0.8">0,8×</option><option value="1">1×</option><option value="1.15">1,15×</option><option value="1.3">1,3×</option><option value="1.5">1,5×</option>
+        </select>
+        <select class="sel" id="voiceSel" aria-label="Voz"></select>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<dialog id="tocD" aria-label="Sumário">
+  <div class="dh"><h2>Sumário</h2><button class="btn ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+  <ol class="toc" id="toc"></ol>
+</dialog>
+<dialog id="setD" aria-label="Texto e página">
+  <div class="dh"><h2>Texto e página</h2><button class="btn ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+  <div class="set">
+    <div><h3>Tamanho da letra</h3><div class="row"><button class="btn" id="fsDown" type="button" aria-label="Diminuir letra">A−</button><span id="fsVal" style="min-width:48px;text-align:center"></span><button class="btn" id="fsUp" type="button" aria-label="Aumentar letra">A+</button></div></div>
+    <div><h3>Cor da página</h3><div class="row" id="papers">
+      <button class="sw" type="button" data-paper="auto" title="Automática" aria-label="Automática" style="background:linear-gradient(135deg,#fff 50%,#16191e 50%);color:#888">A</button>
+      <button class="sw" type="button" data-paper="white" title="Branca" aria-label="Branca" style="background:#fff;color:#1c1c1c">a</button>
+      <button class="sw" type="button" data-paper="sepia" title="Sépia" aria-label="Sépia" style="background:#f3ead6;color:#45372a">a</button>
+      <button class="sw" type="button" data-paper="night" title="Noite" aria-label="Noite" style="background:#0f1012;color:#c9c9c4">a</button>
+    </div></div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const flow = $('#flow'), clip = $('#clip');
+
+/* ---------- preferências (só neste navegador) ---------- */
+const S = { fs: 19, paper: 'auto', voice: 'buttery', rate: 1, webVoice: '', kVoice: 'pf_dora' };
+try { Object.assign(S, JSON.parse(localStorage.getItem('ef-settings') || '{}')); } catch (e) {}
+function saveS() { try { localStorage.setItem('ef-settings', JSON.stringify(S)); } catch (e) {} }
+
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4500); }
+
+/* ---------- IndexedDB: livros e posição de leitura ---------- */
+let dbp = null;
+function idb() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('estante-falante', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('books', { keyPath: 'id' }); r.result.createObjectStore('state', { keyPath: 'id' }); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+  return dbp;
+}
+async function tx(name, mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => { const t = db.transaction(name, mode); const r = fn(t.objectStore(name)); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); });
+}
+const dbAll = n => tx(n, 'readonly', s => s.getAll()).catch(() => []);
+const dbPut = (n, v) => tx(n, 'readwrite', s => s.put(v)).catch(() => {});
+const dbDel = (n, id) => tx(n, 'readwrite', s => s.delete(id)).catch(() => {});
+
+/* ---------- EPUB ---------- */
+const tags = (root, name) => [...root.getElementsByTagNameNS('*', name)];
+function rel(base, href) { const u = new URL(href, 'http://x/' + base); return decodeURIComponent(u.pathname.slice(1)) + (u.hash || ''); }
+function parseDoc(txt, xml) {
+  let d = new DOMParser().parseFromString(txt, xml ? 'application/xml' : 'application/xhtml+xml');
+  if (!xml && d.getElementsByTagName('parsererror').length) d = new DOMParser().parseFromString(txt, 'text/html');
+  return d;
+}
+// Tudo que pode rodar script, carregar coisa de fora ou animar um atributo (set/animate trocam href).
+const DROP = 'script,style,link,meta,title,iframe,frame,frameset,object,embed,applet,form,input,button,textarea,select,'
+  + 'audio,video,source,track,picture,noscript,base,foreignObject,use,set,animate,animateMotion,animateTransform,handler,listener';
+const BLK = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,dd,dt,figcaption,pre,td,th,div,section,article,aside';
+const XLINK = 'http://www.w3.org/1999/xlink';
+const SAFE_DATA_IMG = /^data:image\/(png|jpe?g|gif|webp);/i;  // data: de SVG pode carregar script
+
+// O capítulo é limpo no documento inerte do DOMParser (lá nada carrega nem roda) e só depois entra na página:
+// importar antes deixaria um <img onerror> de EPUB malicioso disparar enquanto a limpeza ainda espera as imagens.
+async function clean(src, base, imgUrl) {
+  src.querySelectorAll(DROP).forEach(e => e.remove());
+  for (const el of [...src.querySelectorAll('*')]) {
+    const svgNs = el.namespaceURI === 'http://www.w3.org/2000/svg';
+    const tag = el.localName;
+    // href/xlink:href só ficam em <a> e nas imagens, depois de validados abaixo
+    const link = el.getAttribute('href') || el.getAttributeNS(XLINK, 'href') || '';
+    const img = tag === 'img' ? el.getAttribute('src') || '' : link;
+    for (const a of [...el.attributes]) {
+      const n = a.name.toLowerCase();
+      if (n.startsWith('on') || n === 'style' || n === 'class' || n === 'src' || n === 'srcset' || n === 'ping'
+        || n === 'background' || n === 'href' || n === 'xlink:href' || n === 'action' || n === 'formaction'
+        || (!svgNs && (n === 'width' || n === 'height'))) el.removeAttribute(a.name);
+    }
+    el.removeAttributeNS(XLINK, 'href');
+    if (el.id) el.id = 'b-' + el.id;
+    if (tag === 'img' || tag === 'image') {
+      if (SAFE_DATA_IMG.test(img)) el.setAttribute('data-img', img);
+      else if (img && !/^[a-z][a-z0-9+.-]*:/i.test(img)) el.setAttribute('data-img', rel(base, img).split('#')[0]);
+    } else if (tag === 'a' && link) {
+      if (/^https:\/\//i.test(link)) { el.setAttribute('href', link); el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer'); }
+      else if (!/^[a-z][a-z0-9+.-]*:/i.test(link)) { el.setAttribute('data-go', rel(base, link)); el.setAttribute('href', '#'); }
+    }
+  }
+  const div = document.createElement('div'); div.className = 'chap';
+  for (const n of [...src.childNodes]) div.appendChild(document.importNode(n, true));
+  for (const el of [...div.querySelectorAll('[data-img]')]) {
+    const v = el.getAttribute('data-img'); el.removeAttribute('data-img');
+    const u = v.startsWith('data:') ? v : await imgUrl(v);
+    if (!u) continue;
+    if (el.localName === 'img') el.setAttribute('src', u);
+    else { el.setAttribute('href', u); el.setAttributeNS(XLINK, 'xlink:href', u); }
+  }
+  return div;
+}
+
+// Blocos que a voz lê e marca: o bloco de texto mais interno de cada trecho.
+function blocks(div) {
+  if (div._b) return div._b;
+  const all = [...div.querySelectorAll(BLK)].filter(e => !e.querySelector(BLK) && e.textContent.trim());
+  div._b = all.length ? all : (div.textContent.trim() ? [div] : []);
+  return div._b;
+}
+
+async function openEpub(buf) {
+  const zip = await JSZip.loadAsync(buf);
+  const lower = {}; zip.forEach((p, f) => { lower[p.toLowerCase()] = f; });
+  const get = p => zip.file(p) || lower[p.toLowerCase()];
+  const read = async p => { const f = get(p); if (!f) throw new Error('falta o arquivo ' + p + ' dentro do EPUB'); return f.async('string'); };
+
+  const enc = get('META-INF/encryption.xml');
+  if (enc) {
+    const algs = tags(parseDoc(await enc.async('string'), true), 'EncryptionMethod').map(m => m.getAttribute('Algorithm') || '');
+    if (algs.some(a => !/idpf\.org\/2008\/embedding|ns\.adobe\.com\/pdf\/enc#RC/.test(a)))
+      throw new Error('o livro tem proteção DRM (comum em compras da Apple Books e Kindle). Só EPUBs sem DRM abrem aqui.');
+  }
+  const cont = parseDoc(await read('META-INF/container.xml'), true);
+  const opfPath = tags(cont, 'rootfile')[0]?.getAttribute('full-path');
+  if (!opfPath) throw new Error('não parece um EPUB (sem container.xml válido)');
+  const opf = parseDoc(await read(opfPath), true);
+  const meta = n => tags(opf, n)[0]?.textContent.replace(/\s+/g, ' ').trim() || '';
+  const man = {};
+  for (const it of tags(opf, 'item')) man[it.getAttribute('id')] = { path: rel(opfPath, it.getAttribute('href') || ''), type: it.getAttribute('media-type') || '', props: (it.getAttribute('properties') || '').split(/\s+/) };
+  const spine = tags(opf, 'itemref').map(r => man[r.getAttribute('idref')]).filter(m => m && /html|xml/.test(m.type));
+  if (!spine.length) throw new Error('o EPUB não tem capítulos legíveis');
+  const spineIdx = Object.fromEntries(spine.map((m, i) => [m.path, i]));
+
+  let coverItem = Object.values(man).find(m => m.props.includes('cover-image'));
+  if (!coverItem) { const cm = tags(opf, 'meta').find(m => m.getAttribute('name') === 'cover'); if (cm) coverItem = man[cm.getAttribute('content')]; }
+  if (coverItem && !/^image\//.test(coverItem.type)) coverItem = null;
+
+  let toc = [];
+  const nav = Object.values(man).find(m => m.props.includes('nav'));
+  if (nav) {
+    try {
+      const d = parseDoc(await read(nav.path));
+      const navs = tags(d, 'nav');
+      const n = navs.find(x => /toc/.test(x.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || x.getAttribute('epub:type') || '')) || navs[0];
+      if (n) for (const a of tags(n, 'a')) {
+        const h = a.getAttribute('href'); if (!h) continue;
+        let depth = 0; for (let p = a.parentNode; p && p !== n; p = p.parentNode) if (p.localName === 'ol' || p.localName === 'ul') depth++;
+        toc.push({ label: a.textContent.replace(/\s+/g, ' ').trim(), href: rel(nav.path, h), depth: Math.max(0, depth - 1) });
+      }
+    } catch (e) {}
+  }
+  if (!toc.length) {
+    const ncx = man[tags(opf, 'spine')[0]?.getAttribute('toc')] || Object.values(man).find(m => m.type.includes('ncx'));
+    if (ncx) {
+      try {
+        const d = parseDoc(await read(ncx.path), true);
+        const walk = (el, depth) => { for (const np of [...el.children].filter(c => c.localName === 'navPoint')) {
+          const src = [...np.children].find(c => c.localName === 'content')?.getAttribute('src');
+          if (src) toc.push({ label: tags(np, 'text')[0]?.textContent.replace(/\s+/g, ' ').trim() || '', href: rel(ncx.path, src), depth });
+          walk(np, depth + 1);
+        } };
+        const nm = tags(d, 'navMap')[0]; if (nm) walk(nm, 0);
+      } catch (e) {}
+    }
+  }
+  toc = toc.filter(t => t.label && spineIdx[t.href.split('#')[0]] != null);
+
+  const urls = {};
+  async function imgUrl(p) {
+    if (urls[p]) return urls[p];
+    const f = get(p); if (!f) return '';
+    const m = Object.values(man).find(x => x.path === p);
+    return urls[p] = URL.createObjectURL(new Blob([await f.async('uint8array')], { type: m?.type || 'image/*' }));
+  }
+  const cache = new Map();
+  async function chapter(i) {
+    if (cache.has(i)) return cache.get(i);
+    const p = (async () => { const it = spine[i]; const d = parseDoc(await read(it.path)); return clean(d.body || d.documentElement, it.path, imgUrl); })();
+    cache.set(i, p);
+    if (cache.size > 5) cache.delete(cache.keys().next().value);
+    return p;
+  }
+  return {
+    title: meta('title') || 'Sem título', author: meta('creator'), lang: meta('language'),
+    n: spine.length, toc, chapter, spineIdx, paths: spine.map(m => m.path),
+    async cover() { if (!coverItem) return null; const f = get(coverItem.path); return f ? new Blob([await f.async('uint8array')], { type: coverItem.type }) : null; },
+    close() { Object.values(urls).forEach(u => URL.revokeObjectURL(u)); }
+  };
+}
+
+/* ---------- livro de exemplo (texto próprio) ---------- */
+const SAMPLE_CH = [
+  ['Abrir um livro', `<h1>Abrir um livro</h1>
+<p>Esta estante abre arquivos EPUB que você já tem no computador. Toque em Adicionar EPUB, escolha o arquivo, e ele aparece na estante com capa, título e autor.</p>
+<p>O arquivo não sai da sua máquina. A página abre o EPUB dentro do navegador e guarda uma cópia só neste navegador, para você voltar ao livro depois sem escolher o arquivo de novo. A página também lembra onde você parou.</p>
+<p>Livros comprados na Apple Books ou na Amazon costumam vir com proteção contra cópia, o DRM. Esses arquivos não abrem aqui. Funcionam os EPUBs sem proteção: obras em domínio público, livros que editoras vendem sem DRM e arquivos que você mesmo gerou.</p>`],
+  ['Virar as páginas', `<h1>Virar as páginas</h1>
+<p>Use as setas do teclado, toque nas bordas da página ou arraste o dedo para os lados. Na tela grande, o livro aparece em duas páginas lado a lado.</p>
+<p>O botão Aa muda o tamanho da letra e a cor da página: automática, branca, sépia ou noite. O Sumário leva direto a qualquer capítulo.</p>
+<p>No rodapé você vê o capítulo, a página dentro dele e quanto do livro já leu.</p>`],
+  ['Ouvir em voz alta', `<h1>Ouvir em voz alta</h1>
+<p>Toque em Ouvir. A leitura começa no primeiro parágrafo da página aberta, e o trecho que está sendo lido fica marcado na página.</p>
+<p>Quando o capítulo acaba, a voz segue para o próximo, e a página acompanha sozinha. Pausar segura a leitura no meio da frase; Continuar retoma de onde parou; Parar encerra.</p>
+<p>Escolha a velocidade e a voz ao lado do botão. Na claude.ai, quem lê é a voz do Claude. Onde ela não está disponível, como no Safari, a página usa a voz do próprio sistema.</p>
+<p>Para testar agora, volte ao primeiro capítulo pelo Sumário e toque em Ouvir.</p>`]
+];
+function openSample() {
+  const cache = {};
+  return {
+    title: 'Bem-vindo à Estante', author: 'Guia rápido', lang: 'pt-BR', n: SAMPLE_CH.length,
+    toc: SAMPLE_CH.map((c, i) => ({ label: c[0], href: 's' + i, depth: 0 })), spineIdx: Object.fromEntries(SAMPLE_CH.map((c, i) => ['s' + i, i])), paths: SAMPLE_CH.map((c, i) => 's' + i),
+    async chapter(i) { if (!cache[i]) { const d = document.createElement('div'); d.className = 'chap'; d.innerHTML = SAMPLE_CH[i][1]; cache[i] = d; } return cache[i]; },
+    async cover() { return null; }, close() {}
+  };
+}
+const SAMPLE = { rec: { id: 'exemplo', title: 'Bem-vindo à Estante', author: 'Guia rápido', sample: true, added: 0 }, st: { id: 'exemplo' } };
+
+/* ---------- estante ---------- */
+let LIB = [], coverUrls = [];
+const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+async function loadLib() {
+  const [bs, ss] = await Promise.all([dbAll('books'), dbAll('state')]);
+  const sm = Object.fromEntries(ss.map(s => [s.id, s]));
+  SAMPLE.st = sm.exemplo || SAMPLE.st;
+  LIB = bs.map(r => ({ rec: r, st: sm[r.id] || { id: r.id } }));
+  renderShelf();
+}
+
+function renderShelf() {
+  coverUrls.forEach(u => URL.revokeObjectURL(u)); coverUrls = [];
+  const items = [...LIB].sort((a, b) => (b.st.opened || b.rec.added) - (a.st.opened || a.rec.added));
+  items.push(SAMPLE);
+  const grid = $('#grid'); grid.replaceChildren();
+  for (const e of items) {
+    const li = document.createElement('li'); li.className = 'book';
+    const open = document.createElement('button'); open.className = 'open'; open.type = 'button';
+    open.setAttribute('aria-label', 'Abrir ' + e.rec.title);
+    const cv = document.createElement('div'); cv.className = 'cover';
+    if (e.rec.cover) {
+      const img = document.createElement('img'); const u = URL.createObjectURL(e.rec.cover); coverUrls.push(u); img.src = u; img.alt = ''; cv.append(img);
+    } else {
+      const g = document.createElement('div'); g.className = 'gen'; g.style.background = `linear-gradient(160deg,hsl(${hue(e.rec.title)} 38% 34%),hsl(${(hue(e.rec.title) + 40) % 360} 42% 22%))`;
+      const b = document.createElement('b'); b.textContent = e.rec.title; const sm = document.createElement('small'); sm.textContent = e.rec.author || '';
+      g.append(b, sm); cv.append(g);
+    }
+    const t = document.createElement('div'); t.className = 'btitle'; t.textContent = e.rec.title;
+    const a = document.createElement('div'); a.className = 'bauth'; a.textContent = e.rec.author || '—';
+    open.append(cv, t, a);
+    open.onclick = () => openReader(e);
+    const row = document.createElement('div'); row.className = 'brow';
+    const pr = document.createElement('span'); pr.textContent = e.st.progress ? Math.round(e.st.progress * 100) + '% lido' : 'Novo';
+    row.append(pr);
+    if (e.rec.sample) { const tg = document.createElement('span'); tg.className = 'tagx'; tg.textContent = 'Exemplo'; row.append(tg); }
+    else {
+      const rm = document.createElement('button'); rm.className = 'rm'; rm.type = 'button'; rm.textContent = 'Remover';
+      let armed = null;
+      rm.onclick = async () => {
+        if (!armed) { rm.textContent = 'Confirmar remoção'; rm.classList.add('warn'); armed = setTimeout(() => { armed = null; rm.textContent = 'Remover'; rm.classList.remove('warn'); }, 4000); return; }
+        clearTimeout(armed); LIB = LIB.filter(x => x !== e); await dbDel('books', e.rec.id); await dbDel('state', e.rec.id); renderShelf();
+        toast('“' + e.rec.title + '” saiu da estante. O arquivo original no seu computador continua lá.');
+      };
+      row.append(rm);
+    }
+    li.append(open, row); grid.append(li);
+  }
+}
+
+async function addFiles(files) {
+  for (const f of files) {
+    if (!/\.epub$/i.test(f.name) && f.type !== 'application/epub+zip') { toast(f.name + ' não é um arquivo .epub.'); continue; }
+    try {
+      const buf = await f.arrayBuffer();
+      const bk = await openEpub(buf);
+      const rec = { id: bk.title + '|' + buf.byteLength, title: bk.title, author: bk.author, lang: bk.lang, data: buf, cover: await bk.cover(), added: Date.now() };
+      bk.close();
+      const old = LIB.find(x => x.rec.id === rec.id);
+      if (old) old.rec = rec; else LIB.push({ rec, st: { id: rec.id } });
+      await dbPut('books', rec);
+      renderShelf(); toast('“' + rec.title + '” entrou na estante.');
+    } catch (err) { toast('Não consegui abrir ' + f.name + ': ' + (err.message || err)); }
+  }
+}
+// No app de iPhone o seletor é o nativo (o <input type=file> não abre no WKWebView);
+// o app chama receiveNativeFiles com os endereços de onde buscar os arquivos.
+$('#addBtn').onclick = () => {
+  const native = window.webkit?.messageHandlers?.pickEpub;
+  if (native) native.postMessage(null); else $('#file').click();
+};
+window.receiveNativeFiles = async list => {
+  const files = [];
+  for (const f of list) {
+    try {
+      const r = await fetch(f.url);
+      if (r.ok) files.push(new File([await r.blob()], f.name, { type: 'application/epub+zip' }));
+      else toast('Não consegui ler ' + f.name + '.');
+    } catch (e) { toast('Não consegui ler ' + f.name + '.'); }
+  }
+  addFiles(files);
+};
+$('#file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { if (!$('#shelf').hidden) { e.preventDefault(); drop.classList.add('on'); } }));
+['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('on'); }));
+document.addEventListener('drop', e => { if (!$('#shelf').hidden && e.dataTransfer?.files?.length) addFiles([...e.dataTransfer.files]); });
+
+/* ---------- leitor ---------- */
+const R = { book: null, entry: null, ch: 0, page: 0, pages: 1, step: 1, div: null, bpages: [], token: 0 };
+
+async function openReader(e) {
+  let book;
+  try { book = e.rec.sample ? openSample() : await openEpub(e.rec.data); }
+  catch (err) { toast('Não consegui abrir: ' + (err.message || err)); return; }
+  Object.assign(R, { book, entry: e });
+  V.lang = /^pt/i.test(book.lang || 'pt') ? 'pt-BR' : book.lang;
+  $('#rtitle').textContent = book.title + (book.author ? ' · ' + book.author : '');
+  $('#shelf').hidden = true; $('#reader').hidden = false;
+  applyLook(); fillVoices();
+  e.st.opened = Date.now(); dbPut('state', e.st);
+  await showChapter(e.st.ch || 0, { block: e.st.b || 0 });
+}
+function closeReader() {
+  V.engine?.stop(); R.token++;
+  R.book?.close(); R.book = null; flow.replaceChildren();
+  $('#reader').hidden = true; $('#shelf').hidden = false; renderShelf();
+}
+$('#back').onclick = closeReader;
+
+function layout() {
+  const W = clip.clientWidth, H = clip.clientHeight;
+  const cols = W >= 860 ? 2 : 1, gap = cols > 1 ? 64 : 36;
+  flow.style.width = W + 'px'; flow.style.height = H + 'px';
+  flow.style.columnCount = cols; flow.style.columnGap = gap + 'px';
+  flow.style.setProperty('--colh', H + 'px');
+  R.step = W + gap;
+  R.pages = Math.max(1, Math.ceil((flow.scrollWidth + gap - 2) / R.step));
+  R.bpages = R.div ? blocks(R.div).map(pageOf) : [];
+}
+const pageOf = el => Math.min(R.pages - 1, Math.max(0, Math.floor((el.offsetLeft + 4) / R.step)));
+function firstBlock() {
+  const bp = R.bpages; let i = bp.indexOf(R.page);
+  if (i < 0) { i = 0; bp.forEach((p, k) => { if (p < R.page) i = k; }); }
+  return Math.max(0, i);
+}
+
+async function showChapter(ch, at = {}) {
+  const tok = ++R.token;
+  ch = Math.max(0, Math.min(R.book.n - 1, ch));
+  const div = await R.book.chapter(ch);
+  if (tok !== R.token) return;
+  R.ch = ch; R.div = div;
+  div.querySelector('.speaking')?.classList.remove('speaking');
+  flow.style.transition = 'none'; flow.style.transform = 'translateX(0)';
+  flow.replaceChildren(div);
+  const imgs = [...div.querySelectorAll('img')];
+  if (imgs.length) await Promise.race([Promise.all(imgs.map(i => i.decode().catch(() => {}))), sleep(1200)]);
+  if (tok !== R.token) return;
+  layout();
+  let p = 0;
+  if (at.block != null && blocks(div)[at.block]) p = R.bpages[at.block];
+  else if (at.frag) { const el = div.querySelector('#' + CSS.escape('b-' + at.frag)); if (el) p = pageOf(el); }
+  else if (at.last) p = R.pages - 1;
+  goPage(p);
+  requestAnimationFrame(() => flow.style.transition = '');
+  renderToc();
+}
+
+function goPage(p) {
+  if (p < 0) { if (R.ch > 0) showChapter(R.ch - 1, { last: true }); return; }
+  if (p >= R.pages) { if (R.ch < R.book.n - 1) showChapter(R.ch + 1); return; }
+  R.page = p;
+  flow.style.transform = `translateX(${-p * R.step}px)`;
+  const lbl = chapterLabel(R.ch);
+  $('#where').textContent = `${lbl} · pág. ${p + 1} de ${R.pages}`;
+  const prog = Math.min(1, (R.ch + (p + 1) / R.pages) / R.book.n);
+  $('#prog').style.width = (prog * 100).toFixed(1) + '%';
+  $('#pct').textContent = Math.round(prog * 100) + '%';
+  if (V.state === 'idle') savePos(R.ch, firstBlock(), prog); else R.entry.st.progress = prog;
+}
+function chapterLabel(ch) {
+  const path = R.book.paths[ch];
+  const hit = R.book.toc.filter(t => t.href.split('#')[0] === path)[0];
+  if (hit) return hit.label;
+  for (let i = ch - 1; i >= 0; i--) { const h = R.book.toc.find(t => t.href.split('#')[0] === R.book.paths[i]); if (h) return h.label; }
+  return 'Início';
+}
+let saveT;
+function savePos(ch, b, prog) {
+  const st = R.entry.st; st.ch = ch; st.b = b; if (prog != null) st.progress = prog;
+  clearTimeout(saveT); saveT = setTimeout(() => dbPut('state', { ...st }), 600);
+}
+
+$('#prevBtn').onclick = () => goPage(R.page - 1);
+$('#nextBtn').onclick = () => goPage(R.page + 1);
+document.addEventListener('keydown', e => {
+  if ($('#reader').hidden || document.querySelector('dialog[open]') || /SELECT|INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); goPage(R.page + 1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPage(R.page - 1); }
+});
+let px = null;
+clip.addEventListener('pointerdown', e => { px = e.clientX; });
+clip.addEventListener('pointerup', e => {
+  if (px == null) return; const dx = e.clientX - px; px = null;
+  if (Math.abs(dx) > 50) { goPage(R.page + (dx < 0 ? 1 : -1)); return; }
+  if (e.target.closest('a')) return;
+  const r = clip.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+  if (x < .22) goPage(R.page - 1); else if (x > .78) goPage(R.page + 1);
+});
+flow.addEventListener('click', e => {
+  const a = e.target.closest('a[data-go]'); if (!a) return;
+  e.preventDefault(); jump(a.dataset.go);
+});
+function jump(href) {
+  const [path, frag] = href.split('#'); const i = R.book.spineIdx[path];
+  if (i == null) return;
+  if (V.state !== 'idle') V.engine.stop();
+  showChapter(i, frag ? { frag } : {});
+}
+new ResizeObserver(() => {
+  if (!R.div || $('#reader').hidden) return;
+  const b = firstBlock(); layout(); goPage(R.bpages[b] ?? 0);
+}).observe(clip);
+
+/* sumário e aparência */
+function renderToc() {
+  const ol = $('#toc'); ol.replaceChildren();
+  const items = R.book.toc.length ? R.book.toc : R.book.paths.map((p, i) => ({ label: 'Seção ' + (i + 1), href: p, depth: 0 }));
+  const cur = R.book.paths[R.ch];
+  let marked = false;
+  for (const t of items) {
+    const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
+    b.textContent = t.label; b.style.paddingLeft = (10 + t.depth * 16) + 'px';
+    if (!marked && t.href.split('#')[0] === cur) { b.setAttribute('aria-current', 'true'); marked = true; }
+    b.onclick = () => { $('#tocD').close(); jump(t.href); };
+    li.append(b); ol.append(li);
+  }
+}
+$('#tocBtn').onclick = () => $('#tocD').showModal();
+$('#setBtn').onclick = () => $('#setD').showModal();
+document.querySelectorAll('dialog').forEach(d => {
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+});
+function applyLook() {
+  $('#reader').dataset.paper = S.paper;
+  document.documentElement.style.setProperty('--fs', S.fs + 'px');
+  $('#fsVal').textContent = S.fs + ' px';
+  document.querySelectorAll('#papers .sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.paper === S.paper));
+}
+function relayoutKeep() { if (!R.div) return; const b = firstBlock(); layout(); goPage(R.bpages[b] ?? 0); }
+$('#fsDown').onclick = () => { S.fs = Math.max(14, S.fs - 1); saveS(); applyLook(); relayoutKeep(); };
+$('#fsUp').onclick = () => { S.fs = Math.min(30, S.fs + 1); saveS(); applyLook(); relayoutKeep(); };
+document.querySelectorAll('#papers .sw').forEach(b => b.onclick = () => { S.paper = b.dataset.paper; saveS(); applyLook(); });
+
+/* ---------- voz ---------- */
+const V = { engine: null, state: 'idle', ids: [], cursor: null, filling: false, lang: 'pt-BR' };
+const CLAUDE_VOICES = [['buttery', 'Voz macia'], ['airy', 'Voz leve'], ['glassy', 'Voz clara'], ['rounded', 'Voz redonda']];
+
+function splitText(t, max) {
+  if (t.length <= max) return [t];
+  const out = []; let cur = '';
+  for (const s of t.match(/[^.!?…;]+[.!?…;]*["'”»)]*\s*/g) || [t]) {
+    if ((cur + s).length > max && cur) { out.push(cur.trim()); cur = ''; }
+    if (s.length > max) { for (let i = 0; i < s.length; i += max) out.push(s.slice(i, i + max)); continue; }
+    cur += s;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function pushLines(out, div, ch, from, n) {
+  const bs = blocks(div), max = { claude: 1200, kokoro: 500 }[V.engine.kind] || 240;
+  let b = from;
+  for (; b < bs.length && out.length < n; b++) {
+    const t = bs[b].textContent.replace(/\s+/g, ' ').trim();
+    if (!/[\p{L}\p{N}]/u.test(t)) continue;
+    splitText(t, max).forEach((x, k) => out.push({ text: x, id: `${ch}.${b}.${k}` }));
+  }
+  return b;
+}
+async function nextLines(n) {
+  const out = [], book = R.book;
+  while (out.length < n && V.cursor.ch < book.n) {
+    const div = await book.chapter(V.cursor.ch);
+    if (book !== R.book) return [];
+    const b = pushLines(out, div, V.cursor.ch, V.cursor.b, n);
+    if (b >= blocks(div).length) V.cursor = { ch: V.cursor.ch + 1, b: 0 }; else V.cursor.b = b;
+  }
+  return out;
+}
+
+async function listenStart() {
+  // primeiro lote sai sem await, direto do clique, para a voz aceitar o início
+  const b = firstBlock(); const out = [];
+  const end = pushLines(out, R.div, R.ch, b, 14);
+  V.cursor = end >= blocks(R.div).length ? { ch: R.ch + 1, b: 0 } : { ch: R.ch, b: end };
+  let lines = out;
+  if (!lines.length) lines = await nextLines(14);
+  if (!lines.length) { toast('Não há texto para ler daqui até o fim do livro.'); return; }
+  V.ids = lines.map(l => l.id);
+  V.engine.speak(lines);
+}
+
+async function onLine(id) {
+  const [ch, b] = id.split('.').map(Number);
+  const i = V.ids.indexOf(id); if (i > 0) V.ids.splice(0, i);
+  if (V.ids.length < 6 && !V.filling && V.state !== 'idle') {
+    V.filling = true;
+    nextLines(16).then(l => { if (l.length && V.state !== 'idle') { V.ids.push(...l.map(x => x.id)); V.engine.add(l); } }).finally(() => V.filling = false);
+  }
+  if (!R.book) return;
+  if (ch !== R.ch) await showChapter(ch, { block: b });
+  mark(b); savePos(ch, b);
+}
+function mark(b) {
+  R.div?.querySelector('.speaking')?.classList.remove('speaking');
+  const el = blocks(R.div)[b]; if (!el) return;
+  el.classList.add('speaking');
+  if (R.bpages[b] !== R.page) goPage(R.bpages[b]);
+}
+
+function setState(state, reason) {
+  V.state = state;
+  const play = $('#play');
+  play.textContent = { idle: '▶ Ouvir', starting: 'Preparando…', speaking: '❚❚ Pausar', paused: '▶ Continuar' }[state] || '▶ Ouvir';
+  $('#stopBtn').hidden = state === 'idle';
+  if (state === 'idle') {
+    R.div?.querySelector('.speaking')?.classList.remove('speaking');
+    if (reason === 'rate_limited') toast('Limite de leitura em voz atingido por agora. Tente de novo mais tarde.');
+    else if (reason === 'not_granted' || reason === 'unavailable') hideListen();
+    else if (reason === 'upstream_error') toast('A voz falhou no meio da leitura. Toque em Ouvir para retomar.');
+    else if (reason === 'completed' && V.cursor && V.cursor.ch >= R.book?.n) toast('Fim do livro.');
+  }
+}
+function hideListen() { $('#play').hidden = true; $('#stopBtn').hidden = true; $('#rate').hidden = true; $('#voiceSel').hidden = true; toast('A leitura em voz está desligada nesta página.'); }
+
+function claudeEngine(t) {
+  const opts = () => ({ voice: S.voice, rate: S.rate, language: V.lang });
+  const fail = e => {
+    if (!e || e.code === 'stopped') return;
+    if (e.code === 'not_granted' || e.code === 'unavailable') hideListen();
+    else if (e.code === 'no_gesture') toast('Toque em Ouvir de novo para começar.');
+    else if (e.code === 'rate_limited') toast('Limite de leitura em voz atingido por agora. Tente de novo mais tarde.');
+    else if (e.code === 'busy') toast('O microfone está em uso. Tente em instantes.');
+    else toast('A voz falhou: ' + (e.message || e.code));
+  };
+  t.onState(({ state, reason }) => setState(state, reason));
+  t.onLine(({ id }) => id && onLine(id));
+  t.setRate?.(S.rate);
+  return {
+    kind: 'claude',
+    speak: l => t.speak(l, opts()).catch(fail), add: l => t.add(l, opts()).catch(fail),
+    pause: () => t.pause().catch(() => {}), resume: () => t.resume().catch(() => {}), stop: () => t.stop().catch(() => {}),
+    rate: r => t.setRate?.(r)
+  };
+}
+function webEngine() {
+  const ss = speechSynthesis; let q = [], i = 0, gen = 0, st = 'idle';
+  const set = (s, r) => { st = s; setState(s, r); };
+  const voice = () => { const vs = rankVoices(); return vs.find(v => v.voiceURI === S.webVoice) || vs[0]; };
+  function next(g) {
+    if (g !== gen) return;
+    if (i >= q.length) { set('idle', 'completed'); return; }
+    const l = q[i], u = new SpeechSynthesisUtterance(l.text);
+    u.lang = V.lang; const v = voice(); if (v) u.voice = v; u.rate = S.rate;
+    u.onstart = () => { if (g === gen) { if (st !== 'paused') set('speaking'); onLine(l.id); } };
+    u.onend = () => { if (g === gen) { i++; next(g); } };
+    u.onerror = e => {
+      if (g !== gen || e.error === 'interrupted' || e.error === 'canceled') return;
+      if (e.error === 'not-allowed') { gen++; set('idle', 'stopped'); toast('O navegador bloqueou a voz. Toque em Ouvir de novo.'); return; }
+      i++; next(g);
+    };
+    ss.speak(u);
+  }
+  return {
+    kind: 'web',
+    speak(l) { gen++; ss.cancel(); q = l.slice(); i = 0; set('starting'); next(gen); },
+    add(l) { const wasDone = st === 'idle'; q.push(...l); if (wasDone) { set('starting'); next(gen); } },
+    pause() { ss.pause(); set('paused'); }, resume() { ss.resume(); set('speaking'); },
+    stop() { gen++; ss.cancel(); q = []; i = 0; set('idle', 'stopped'); },
+    rate() {}
+  };
+}
+// Vozes do sistema da melhor para a pior; as vozes de brincadeira do macOS (Eddy, Rocko...) ficam de fora.
+const NOVELTY = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Ralph|Kathy|Fred)\b/i;
+function rankVoices() {
+  const L = V.lang.toLowerCase(), L2 = L.slice(0, 2);
+  const score = v => (/premium|enhanced|aprimorad|neural|natural/i.test(v.name) ? 8 : 0)
+    + (/^Google/i.test(v.name) ? 4 : 0) + (/Luciana|Fernanda|Felipe|Catarina|Joana/i.test(v.name) ? 3 : 0)
+    + (v.lang.replace('_', '-').toLowerCase() === L ? 1 : 0);
+  const all = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(L2));
+  const good = all.filter(v => !NOVELTY.test(v.name));
+  return (good.length ? good : all).sort((a, b) => score(b) - score(a));
+}
+// 0,1 s de silêncio: tocado direto do clique em Ouvir, libera o elemento de áudio no Safari.
+function silentWavUrl() {
+  const n = 2400, d = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, s) => [...s].forEach((c, k) => d.setUint8(o + k, c.charCodeAt(0)));
+  w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, 24000, true); d.setUint32(28, 48000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
+  w(36, 'data'); d.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' }));
+}
+
+// Voz Kokoro do servidor local (server.py): gera cada trecho como áudio e já prepara os 2 seguintes.
+function kokoroEngine(voices) {
+  let q = [], i = 0, gen = 0, st = 'idle', ctl = new AbortController(), line = null, started = false, fails = 0;
+  const cache = new Map(), a = new Audio(), SILENT = silentWavUrl();
+  a.preservesPitch = true;
+  const set = (s, r) => { st = s; setState(s, r); };
+  const key = l => l.id + '|' + S.kVoice; // trocar a voz não reaproveita trechos já gerados com a anterior
+  const get = l => {
+    const k = key(l);
+    if (!cache.has(k)) {
+      const p = fetch('/tts', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: l.text, voice: S.kVoice }) })
+        .then(async r => {
+          if (!r.ok) { const e = new Error(await r.text()); e.http = true; throw e; }
+          return URL.createObjectURL(await r.blob());
+        });
+      p.catch(() => {});
+      cache.set(k, p);
+    }
+    return cache.get(k);
+  };
+  const drop = k => { const p = cache.get(k); cache.delete(k); p?.then(u => URL.revokeObjectURL(u), () => {}); };
+  const finishLine = () => { if (!line) return; drop(key(line)); line = null; i++; next(gen); };
+  a.onplaying = () => {
+    if (!line) return;
+    if (st !== 'speaking') set('speaking');
+    if (!started) { started = true; onLine(line.id); }
+  };
+  a.onended = finishLine;
+  a.onerror = finishLine;
+  function play(g) {
+    a.play().catch(e => {
+      if (g !== gen || e.name === 'AbortError') return; // pausa ou troca de trecho, não é erro
+      gen++; line = null; set('idle', 'stopped'); toast('Toque em Ouvir de novo para começar.');
+    });
+  }
+  async function next(g) {
+    if (g !== gen) return;
+    if (i >= q.length) { set('idle', 'completed'); return; }
+    const l = q[i];
+    const current = get(l); // pede o trecho atual primeiro; o servidor atende em ordem de chegada
+    for (let k = 1; k <= 2 && i + k < q.length; k++) get(q[i + k]);
+    let url;
+    try { url = await current; }
+    catch (e) {
+      if (g !== gen) return;
+      if (e.http && ++fails < 3) { toast('Um trecho não pôde ser lido e foi pulado.'); drop(key(l)); i++; return next(g); }
+      set('idle', 'stopped');
+      toast(e.http ? 'A voz local está falhando: ' + e.message : 'A voz local não respondeu. O servidor está aberto?');
+      return;
+    }
+    if (g !== gen) return;
+    fails = 0; line = l; started = false;
+    a.src = url; a.defaultPlaybackRate = a.playbackRate = S.rate;
+    if (st !== 'paused') play(g); // pausado entre dois trechos: resume() começa este
+  }
+  function clear() {
+    gen++; ctl.abort(); ctl = new AbortController();
+    line = null; a.pause(); [...cache.keys()].forEach(drop); q = []; i = 0; fails = 0;
+  }
+  return {
+    kind: 'kokoro', voices,
+    speak(l) { clear(); a.src = SILENT; a.play().catch(() => {}); q = l.slice(); set('starting'); next(gen); },
+    add(l) { q.push(...l); if (st === 'idle') { set('starting'); next(gen); } },
+    pause() { a.pause(); set('paused'); },
+    resume() { set('speaking'); if (line) play(gen); },
+    stop() { clear(); set('idle', 'stopped'); },
+    rate(r) { a.defaultPlaybackRate = a.playbackRate = r; }
+  };
+}
+function fillVoices() {
+  const sel = $('#voiceSel'); sel.replaceChildren();
+  if (!V.engine) { sel.hidden = true; return; }
+  if (V.engine.kind === 'kokoro') {
+    for (const [v, n] of Object.entries(V.engine.voices)) sel.add(new Option(n, v, false, v === S.kVoice));
+  } else if (V.engine.kind === 'claude') {
+    for (const [v, n] of CLAUDE_VOICES) sel.add(new Option(n, v, false, v === S.voice));
+  } else {
+    const vs = rankVoices();
+    if (!vs.length) sel.add(new Option('Voz do sistema', ''));
+    const cur = vs.find(v => v.voiceURI === S.webVoice) || vs[0];
+    for (const v of vs) sel.add(new Option(v.name, v.voiceURI, false, v === cur));
+  }
+  sel.hidden = false;
+}
+$('#voiceSel').onchange = e => {
+  const k = V.engine?.kind;
+  if (k === 'claude') S.voice = e.target.value; else if (k === 'kokoro') S.kVoice = e.target.value; else S.webVoice = e.target.value;
+  saveS(); if (V.state !== 'idle') toast('A nova voz entra no próximo trecho.');
+};
+$('#rate').value = String(S.rate);
+if (!$('#rate').value) $('#rate').value = '1';
+$('#rate').onchange = e => { S.rate = +e.target.value; saveS(); V.engine?.rate(S.rate); };
+$('#play').onclick = () => {
+  if (!V.engine || !R.div) return;
+  if (V.state === 'idle') listenStart();
+  else if (V.state === 'speaking') V.engine.pause();
+  else if (V.state === 'paused') V.engine.resume();
+};
+$('#stopBtn').onclick = () => V.engine?.stop();
+
+(async () => {
+  let t = null;
+  try { if (window.claude?.use) t = await window.claude.use('tts'); } catch (e) {}
+  if (t) V.engine = claudeEngine(t);
+  else {
+    try {
+      const h = await fetch('/tts/health').then(r => r.ok ? r.json() : null);
+      if (h?.ok && h.voices) { if (!h.voices[S.kVoice]) S.kVoice = h.default; V.engine = kokoroEngine(h.voices); }
+    } catch (e) {}
+  }
+  if (!V.engine && 'speechSynthesis' in window) { V.engine = webEngine(); speechSynthesis.addEventListener?.('voiceschanged', () => { if (R.book) fillVoices(); }); }
+  if (V.engine) { $('#play').disabled = false; if (R.book) fillVoices(); }
+  else { $('#play').title = 'Este navegador não tem leitura em voz.'; }
+})();
+
+applyLook();
+loadLib();
+</script>

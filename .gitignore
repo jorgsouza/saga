@@ -1,0 +1,13 @@
+# gerados por scripts/ e tools/ (ver README)
+build/
+Vendor/
+Packages/KokoroPT/Frameworks/
+Packages/KokoroPT/.build/
+Packages/KokoroPT/.swiftpm/
+Resources/kokoro/
+Resources/espeak-ng-data/
+tools/out/
+ReadToMe.xcodeproj/
+.DS_Store
+xcuserdata/
+__pycache__/
