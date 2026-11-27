@@ -38,7 +38,7 @@ final class LocalScheme: NSObject, WKURLSchemeHandler {
             let nonce = UUID().uuidString.replacingOccurrences(of: "-", with: "")
             html = html.replacingOccurrences(of: "<script>", with: "<script nonce=\"\(nonce)\">")
             let csp = "default-src 'self' readtome:; script-src 'self' readtome: 'nonce-\(nonce)'; "
-                + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; "
+                + "style-src 'self' 'unsafe-inline'; font-src data:; "
                 + "img-src 'self' readtome: blob: data:; media-src 'self' readtome: blob:; connect-src 'self' readtome:; "
                 + "frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
             respond(task, 200, Data((skeleton + html + "</body></html>").utf8), "text/html; charset=utf-8",
@@ -47,6 +47,10 @@ final class LocalScheme: NSObject, WKURLSchemeHandler {
             guard let url = Bundle.main.url(forResource: "jszip.min", withExtension: "js"),
                   let js = try? Data(contentsOf: url) else { return fail(task, 404, "jszip ausente") }
             respond(task, 200, js, "text/javascript; charset=utf-8")
+        case ("GET", "/saga-abertura.webp"):
+            guard let url = Bundle.main.url(forResource: "saga-abertura", withExtension: "webp"),
+                  let img = try? Data(contentsOf: url) else { return fail(task, 404, "abertura ausente") }
+            respond(task, 200, img, "image/webp")
         case ("GET", "/tts/health"):
             // montado à mão: dicionário não guarda ordem, e o menu da página segue a ordem das chaves
             let q = { (s: String) in String(decoding: (try? JSONEncoder().encode(s)) ?? Data("\"\"".utf8), as: UTF8.self) }

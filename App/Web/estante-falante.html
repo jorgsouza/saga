@@ -1,26 +1,26 @@
-<title>Estante Falante</title>
+<title>Saga</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Instrument+Sans:wght@400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 /* Layout: estante em grade de capas; leitor de tela cheia paginado com colunas CSS (2 páginas no desktop), barra de voz no rodapé. */
 :root{
-  --bg:#eceef1; --panel:#ffffff; --ink:#1b2129; --muted:#5f6874; --line:#d5dae1;
-  --accent:#28598c; --accent-ink:#ffffff; --hl:rgba(40,89,140,.15); --danger:#b23a32;
-  --paper:#ffffff; --paper-ink:#1c1c1c;
-  --f-ui:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-book:"Literata",Georgia,"Times New Roman",serif;
-  --fs:19px;
+  /* design system Saga: Sol, Luz, Papel, Tinta */
+  --sol:#FFCB38; --luz:#FFF0B5; --papel:#FAF8F1; --tinta:#20211E;
+  --bg:var(--papel); --panel:#ffffff; --ink:var(--tinta); --muted:#5f5f57; --line:#e3dfd0;
+  --accent:var(--tinta); --accent-ink:var(--papel); --hl:var(--luz); --danger:#b23a32;
+  --paper:var(--papel); --paper-ink:var(--tinta);
+  --f-ui:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-book:Georgia,"Times New Roman",serif;
+  --fs:21px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121519; --panel:#1b1f25; --ink:#e6e9ed; --muted:#9aa3ae; --line:#2c333c;
-  --accent:#86b5e3; --accent-ink:#0d1621; --hl:rgba(134,181,227,.2); --danger:#ef7a70;
-  --paper:#16191e; --paper-ink:#dcdcd8; color-scheme:dark}}
+  --bg:#20211E; --panel:#2a2b27; --ink:#FAF8F1; --muted:#b8b6ab; --line:#3b3c36;
+  --accent:var(--sol); --accent-ink:var(--tinta); --hl:rgba(255,203,56,.24); --danger:#ef7a70;
+  --paper:#1a1b18; --paper-ink:#ECE9DF; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#121519; --panel:#1b1f25; --ink:#e6e9ed; --muted:#9aa3ae; --line:#2c333c;
-  --accent:#86b5e3; --accent-ink:#0d1621; --hl:rgba(134,181,227,.2); --danger:#ef7a70;
-  --paper:#16191e; --paper-ink:#dcdcd8; color-scheme:dark}
+  --bg:#20211E; --panel:#2a2b27; --ink:#FAF8F1; --muted:#b8b6ab; --line:#3b3c36;
+  --accent:var(--sol); --accent-ink:var(--tinta); --hl:rgba(255,203,56,.24); --danger:#ef7a70;
+  --paper:#1a1b18; --paper-ink:#ECE9DF; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -32,19 +32,27 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15p
 button,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btn{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn:hover{border-color:var(--accent)}
 .btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+/* Ouvir / Pausar / Retomar: botão amarelo com ícone e verbo */
+#play{background:var(--sol);color:var(--tinta);border-color:var(--sol);font-weight:700;padding-inline:20px}
 .btn.ghost{background:transparent;border-color:transparent}
 .btn.ghost:hover{border-color:var(--line)}
 .btn:disabled{opacity:.5;cursor:default}
-select.sel{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 10px;font-size:13px;max-width:180px}
+select.sel{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 10px;font-size:13px;max-width:180px}
 
 /* estante */
 .shelf{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px;min-height:100%}
-.shelf-head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
-.shelf-head h1{font:600 clamp(28px,4vw,38px)/1.1 var(--f-book);margin:0;letter-spacing:-.01em;text-wrap:balance}
-.shelf-head p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+/* abertura: a arte do Saga em tela cheia, toque para entrar (só no app, que serve a imagem) */
+.splash{all:unset;position:fixed;inset:0;z-index:60;background:#0d1a1c;cursor:pointer;display:block}
+.splash img{width:100%;height:100%;object-fit:cover;display:block}
+.splash:focus-visible{outline:3px solid var(--sol);outline-offset:-6px}
+/* cabeçalho do design system: logo saga. e ação principal */
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:26px}
+.logo{font:700 32px/1 var(--f-book);letter-spacing:-.03em;margin:0}
+.logo b{color:var(--sol)}
+.shelf-title{font:400 28px/1.2 var(--f-book);margin:0 0 18px}
 .drop{border:1.5px dashed var(--line);border-radius:14px;padding:14px 16px;color:var(--muted);text-align:center;margin-bottom:24px;font-size:14px}
 @media (hover:none){.drop{display:none}}
 /* invisível mas presente: no iOS um <input type=file> com display:none não abre pelo click() */
@@ -57,7 +65,8 @@ select.sel{border:1px solid var(--line);background:var(--panel);border-radius:99
 .cover{aspect-ratio:2/3;width:100%;max-width:100%;border-radius:4px 8px 8px 4px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 22px rgba(10,20,40,.16);position:relative;background:var(--panel)}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .cover::after{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:linear-gradient(90deg,rgba(0,0,0,.22),transparent)}
-.gen{width:100%;height:100%;padding:16px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+.gen{width:100%;height:100%;padding:16px 14px;display:flex;flex-direction:column;justify-content:space-between;background:var(--sol) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Cg stroke=%27%2320211E%27 stroke-width=%273%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M30 30Q70 28 72 56q0 20-12 30H20q-6-30 10-56Z%27 fill=%27%2320211E%27/%3E%3Cpath d=%27M70 48q20 4 28 14-16 6-28 4Z%27 fill=%27%2320211E%27/%3E%3Ccircle cx=%2756%27 cy=%2746%27 r=%2710%27 fill=%27%23FAF8F1%27/%3E%3Ccircle cx=%2759%27 cy=%2747%27 r=%274%27 fill=%27%2320211E%27/%3E%3C/g%3E%3C/svg%3E") right -4px bottom -4px/46% no-repeat;color:var(--tinta)}
+.gen small{max-width:52%}
 .gen b{font:600 17px/1.2 var(--f-book);overflow-wrap:anywhere}
 .gen small{font-size:12px;opacity:.85}
 .btitle{font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -71,9 +80,9 @@ select.sel{border:1px solid var(--line);background:var(--panel);border-radius:99
 
 /* leitor */
 .reader{height:100%;display:flex;flex-direction:column;background:var(--paper);color:var(--paper-ink)}
-.reader[data-paper="white"]{--paper:#ffffff;--paper-ink:#1c1c1c;--hl:rgba(40,89,140,.15)}
-.reader[data-paper="sepia"]{--paper:#f3ead6;--paper-ink:#45372a;--hl:rgba(150,95,30,.18)}
-.reader[data-paper="night"]{--paper:#0f1012;--paper-ink:#c9c9c4;--hl:rgba(134,181,227,.2)}
+.reader[data-paper="white"]{--paper:#ffffff;--paper-ink:var(--tinta);--hl:var(--luz)}
+.reader[data-paper="sepia"]{--paper:#f3ead6;--paper-ink:#45372a;--hl:var(--luz)}
+.reader[data-paper="night"]{--paper:#1a1b18;--paper-ink:#ECE9DF;--hl:rgba(255,203,56,.24)}
 .rbar,.rfoot,.pagearea{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .rbar{display:flex;align-items:center;gap:8px;padding-block:10px 6px}
 .rbar .btn{background:transparent;color:var(--paper-ink);border-color:transparent}
@@ -83,8 +92,8 @@ select.sel{border:1px solid var(--line);background:var(--panel);border-radius:99
 .turn{all:unset;cursor:pointer;width:36px;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px;opacity:.35;border-radius:8px}
 .turn:hover{opacity:.8}
 .turn:focus-visible{outline:2px solid var(--accent)}
-.clip{flex:1;min-width:0;overflow:hidden;position:relative;touch-action:pan-y}
-.flow{position:relative;column-fill:auto;font-family:var(--f-book);font-size:var(--fs);line-height:1.62;transition:transform .32s cubic-bezier(.3,.7,.3,1);overflow-wrap:break-word;hyphens:auto}
+.clip{flex:1;min-width:0;max-width:calc(var(--fs) * 62 + 64px);margin-inline:auto;overflow:hidden;position:relative;touch-action:pan-y} /* coluna de até ~56ch */
+.flow{position:relative;column-fill:auto;font-family:var(--f-book);font-size:var(--fs);line-height:1.68;transition:transform .32s cubic-bezier(.3,.7,.3,1);overflow-wrap:break-word;hyphens:auto}
 .chap p{margin:0 0 .85em}
 .chap h1,.chap h2,.chap h3,.chap h4{font-weight:600;line-height:1.25;margin:.4em 0 .8em;break-after:avoid;text-wrap:balance}
 .chap h1{font-size:1.55em}.chap h2{font-size:1.32em}.chap h3{font-size:1.15em}
@@ -127,16 +136,15 @@ dialog::backdrop{background:rgba(8,12,18,.4)}
 </style>
 
 <div id="app">
+  <button id="splash" class="splash" type="button" aria-label="Saga: leia e ouça com Muninn. Toque para começar"><img src="/saga-abertura.webp" alt=""></button>
   <section id="shelf" class="shelf" aria-label="Estante">
-    <header class="shelf-head">
-      <div>
-        <h1>Estante Falante</h1>
-        <p>Abra os EPUBs do seu computador, leia como num livro e toque em Ouvir para a página ler para você. Os arquivos ficam só neste navegador.</p>
-      </div>
-      <button class="btn pri" id="addBtn" type="button">＋ Adicionar EPUB</button>
+    <header class="topbar">
+      <h1 class="logo">saga<b>.</b></h1>
+      <button class="btn pri" id="addBtn" type="button">＋ Adicionar livro</button>
       <input id="file" class="vh" type="file" accept=".epub,application/epub+zip" multiple tabindex="-1" aria-hidden="true">
     </header>
     <div class="drop" id="drop">Ou arraste arquivos .epub para cá</div>
+    <h2 class="shelf-title">Sua biblioteca</h2>
     <ul class="grid" id="grid"></ul>
   </section>
 
@@ -190,8 +198,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const flow = $('#flow'), clip = $('#clip');
 
 /* ---------- preferências (só neste navegador) ---------- */
-const S = { fs: 19, paper: 'auto', voice: 'buttery', rate: 1, webVoice: '', kVoice: 'pf_dora' };
+const FS0 = matchMedia('(min-width:900px)').matches ? 23 : 21; // corpo padrão do design system
+const S = { fs: FS0, paper: 'auto', voice: 'buttery', rate: 1, webVoice: '', kVoice: 'pf_dora' };
 try { Object.assign(S, JSON.parse(localStorage.getItem('ef-settings') || '{}')); } catch (e) {}
+if (S.fs === 19) S.fs = FS0; // 19 era o padrão antigo
 function saveS() { try { localStorage.setItem('ef-settings', JSON.stringify(S)); } catch (e) {} }
 
 let toastT;
@@ -370,7 +380,7 @@ const SAMPLE_CH = [
 <p>No rodapé você vê o capítulo, a página dentro dele e quanto do livro já leu.</p>`],
   ['Ouvir em voz alta', `<h1>Ouvir em voz alta</h1>
 <p>Toque em Ouvir. A leitura começa no primeiro parágrafo da página aberta, e o trecho que está sendo lido fica marcado na página.</p>
-<p>Quando o capítulo acaba, a voz segue para o próximo, e a página acompanha sozinha. Pausar segura a leitura no meio da frase; Continuar retoma de onde parou; Parar encerra.</p>
+<p>Quando o capítulo acaba, a voz segue para o próximo, e a página acompanha sozinha. Pausar segura a leitura no meio da frase; Retomar volta de onde parou; Parar encerra.</p>
 <p>Escolha a velocidade e a voz ao lado do botão. Na claude.ai, quem lê é a voz do Claude. Onde ela não está disponível, como no Safari, a página usa a voz do próprio sistema.</p>
 <p>Para testar agora, volte ao primeiro capítulo pelo Sumário e toque em Ouvir.</p>`]
 ];
@@ -387,7 +397,6 @@ const SAMPLE = { rec: { id: 'exemplo', title: 'Bem-vindo à Estante', author: 'G
 
 /* ---------- estante ---------- */
 let LIB = [], coverUrls = [];
-const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
 async function loadLib() {
   const [bs, ss] = await Promise.all([dbAll('books'), dbAll('state')]);
@@ -410,7 +419,7 @@ function renderShelf() {
     if (e.rec.cover) {
       const img = document.createElement('img'); const u = URL.createObjectURL(e.rec.cover); coverUrls.push(u); img.src = u; img.alt = ''; cv.append(img);
     } else {
-      const g = document.createElement('div'); g.className = 'gen'; g.style.background = `linear-gradient(160deg,hsl(${hue(e.rec.title)} 38% 34%),hsl(${(hue(e.rec.title) + 40) % 360} 42% 22%))`;
+      const g = document.createElement('div'); g.className = 'gen'; // capa sem arte: Sol chapado com o corvo (design system)
       const b = document.createElement('b'); b.textContent = e.rec.title; const sm = document.createElement('small'); sm.textContent = e.rec.author || '';
       g.append(b, sm); cv.append(g);
     }
@@ -690,7 +699,7 @@ function mark(b) {
 function setState(state, reason) {
   V.state = state;
   const play = $('#play');
-  play.textContent = { idle: '▶ Ouvir', starting: 'Preparando…', speaking: '❚❚ Pausar', paused: '▶ Continuar' }[state] || '▶ Ouvir';
+  play.textContent = { idle: '▶ Ouvir', starting: 'Preparando…', speaking: '❚❚ Pausar', paused: '▶ Retomar' }[state] || '▶ Ouvir';
   $('#stopBtn').hidden = state === 'idle';
   if (state === 'idle') {
     R.div?.querySelector('.speaking')?.classList.remove('speaking');
@@ -910,6 +919,13 @@ $('#stopBtn').onclick = () => V.engine?.stop();
   else { $('#play').title = 'Este navegador não tem leitura em voz.'; }
 })();
 
+{
+  const sp = $('#splash'), img = sp.querySelector('img');
+  const close = () => { sp.hidden = true; };
+  sp.onclick = close;
+  img.addEventListener('error', close);
+  if (img.complete && !img.naturalWidth) close();
+}
 applyLook();
 loadLib();
 </script>

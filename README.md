@@ -1,4 +1,4 @@
-# Estante Falante (readtome)
+# Saga (readtome)
 
 Leitor de EPUB para iPhone que lê o livro em voz alta com o **Phonon 40m-pt** (Gradium), uma voz neural que roda
 **no próprio aparelho** (Neural Engine): sem internet, sem conta e sem custo por uso. A voz padrão é a Manuela-Lu,

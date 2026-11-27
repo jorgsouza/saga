@@ -12,7 +12,7 @@ struct ReadToMeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ReaderView().ignoresSafeArea(.container, edges: .bottom)
+            ReaderView().ignoresSafeArea()  // a página cuida das bordas (env(safe-area-inset-*)); a abertura cobre a tela toda
         }
     }
 }
