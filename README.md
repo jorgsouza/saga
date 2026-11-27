@@ -1,10 +1,13 @@
 # Estante Falante (readtome)
 
-Leitor de EPUB para iPhone que lê o livro em voz alta com o **Kokoro**, uma voz neural que roda
-**no próprio aparelho**: sem internet, sem conta e sem custo por uso. A voz padrão é a Dora (pt-BR).
+Leitor de EPUB para iPhone que lê o livro em voz alta com o **Phonon 40m-pt** (Gradium), uma voz neural que roda
+**no próprio aparelho** (Neural Engine): sem internet, sem conta e sem custo por uso. A voz padrão é a Manuela-Lu,
+com mais 11 vozes brasileiras no menu.
 
 - **Leitor:** a mesma página da Estante Falante (`App/Web/estante-falante.html`), aberta num WKWebView.
-- **Voz:** `Packages/KokoroPT`, em Swift, com espeak-ng 1.52 (fonemas) e ONNX Runtime 1.32 (modelo `model_fp16.onnx`, 156 MB).
+- **Voz:** `App/Voice.swift` com o pacote Swift `ptts` 0.7.1 ([xn-ptts](https://github.com/gradium-ai/xn-ptts)) e o modelo
+  convertido para Core ML em `Resources/Models` (192 MB). O áudio toca no player nativo (`App/NativeVoice.swift`).
+- **Antes:** a voz era o Kokoro (`Packages/KokoroPT`, ainda no repositório, fora do app).
 - **Ligação entre as duas:** `App/LocalScheme.swift` responde em `readtome://app/` às mesmas rotas do `server.py` do Mac
   (`/tts/health` e `POST /tts`), então a página usa o motor de voz que ela já tem.
 
@@ -15,34 +18,19 @@ Um EPUB é conteúdo de terceiros. O capítulo é limpo no documento inerte do `
 página com CSP de nonce: só o script da própria página roda e nada sai para a internet além das fontes.
 Testado com um EPUB malicioso (8 vetores, nenhum executou).
 
-## Pronúncia igual à do Mac
+## Preparar o modelo (uma vez)
 
-A conversão de texto em fonemas (`G2P.swift`) é um port fiel do Kokoro em Python (KPipeline 0.9.4 + misaki +
-phonemizer) e usa o mesmo espeak-ng 1.52 com os mesmos dados. O teste compara 28 frases (pontuação, números,
-siglas, palavras em inglês, quebras de linha, texto longo) com o gabarito gerado pelo Python:
-**28/28 idênticas**. O áudio gerado no iPhone tem semelhança de espectro de 0,98 com o do PyTorch, a mesma
-da versão ONNX no Python.
-
-## Preparar (uma vez)
-
-Os binários e o modelo não ficam no git; os scripts os recriam:
+O modelo não fica no git. O Phonon 40m-pt é restrito no Hugging Face: aceite os termos em
+https://huggingface.co/gradium/phonon-40m-pt e rode `hf auth login`. Depois, com o código do xn-ptts v0.7.1 e as
+vozes `pt` do catálogo `gradium/phonon-voices` numa pasta (cada arquivo com o nome da voz), converta num Docker
+descartável e copie o resultado para `Resources/Models`:
 
 ```bash
-./scripts/build-espeak.sh        # espeak-ng 1.52 → Packages/KokoroPT/Frameworks/ESpeakNG.xcframework + Resources/espeak-ng-data
-./scripts/build-ort.sh           # ONNX Runtime 1.32 (NuGet oficial, SHA-256 conferido) → Frameworks/ONNXRuntime.xcframework
-python tools/prepare_assets.py   # modelo + vozes → Resources/kokoro, e o gabarito dos testes (precisa de kokoro, onnxruntime, huggingface_hub)
-xcodegen generate                # gera ReadToMe.xcodeproj a partir do project.yml
+docker run --rm -v "$PWD/xn-ptts":/src:ro -v "$HOME/.cache/huggingface/hub/models--gradium--phonon-40m-pt":/hfmodel:ro -v "$PWD/vozes-pt":/vozes:ro -v "$PWD/Models-out":/out rust:1-bookworm sh -c 'cp -r /src /tmp/w && mkdir -p /tmp/ck && cp -L /hfmodel/snapshots/*/* /tmp/ck/ && cd /tmp/w && cargo run --release -p ptts --example export_coreml -- --model /tmp/ck --voices /vozes /out/Models'
+xcodegen generate
 ```
 
-Por que o ONNX Runtime vem do NuGet: o repositório SwiftPM da Microsoft saiu do GitHub e o
-`download.onnxruntime.ai` está com certificado HTTPS inválido. O binário é o mesmo; o script só acrescenta
-um module map para o Swift importar a API em C.
-
-## Testes
-
-```bash
-cd Packages/KokoroPT && xcodebuild test -scheme KokoroPT -destination 'platform=iOS Simulator,name=iPhone 17'
-```
+Na primeira leitura depois de instalar, o iPhone compila o modelo para o aparelho (uns 10 s).
 
 ## Instalar no seu iPhone
 
@@ -61,9 +49,9 @@ de desenvolvedor paga (US$ 99/ano) ele dura 1 ano e pode ir pelo TestFlight.
 
 ## Limitações conhecidas
 
-- Só português do Brasil (o espeak e o gabarito são de pt-BR).
+- Só português do Brasil. Exige iOS 18.
 - Ouvir com a tela bloqueada não foi testado (o modo de áudio em segundo plano está ligado, mas o WebKit
   pode pausar).
 - Livros com DRM (Apple Books, Kindle) não abrem.
-- Licenças: Kokoro (Apache-2.0), ONNX Runtime (MIT), espeak-ng (**GPL-3.0**: tudo bem para uso pessoal;
-  distribuir o app exigiria publicar o código sob GPL).
+- Licenças: o modelo Phonon 40m é **CC BY-NC 4.0** (uso pessoal ok; publicar na App Store, mesmo grátis, exige
+  licença comercial da Gradium); o runtime xn-ptts é MIT/Apache-2.0.

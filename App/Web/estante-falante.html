@@ -840,6 +840,30 @@ function kokoroEngine(voices) {
     rate(r) { a.defaultPlaybackRate = a.playbackRate = r; }
   };
 }
+// App do iPhone: o Kokoro gera e o player nativo toca, emendando os trechos (sem o estalo do <audio>).
+function nativeEngine(voices) {
+  const send = m => window.webkit.messageHandlers.voice.postMessage(m);
+  const pack = l => l.map(x => ({ id: x.id, text: x.text }));
+  window.nativeVoiceEvent = e => {
+    if (e.type === 'state') setState(e.state, e.reason);
+    else if (e.type === 'line') onLine(e.id);
+    else if (e.type === 'toast') toast(e.text);
+  };
+  return {
+    kind: 'kokoro', voices,
+    speak: l => send({ cmd: 'speak', lines: pack(l), voice: S.kVoice, rate: S.rate }),
+    add: l => send({ cmd: 'add', lines: pack(l), voice: S.kVoice }),
+    pause: () => send({ cmd: 'pause' }), resume: () => send({ cmd: 'resume' }),
+    stop: () => { setState('idle', 'stopped'); send({ cmd: 'stop' }); }, // já idle aqui: um add atrasado não reinicia a leitura
+    rate: r => send({ cmd: 'rate', rate: r }), voice: v => send({ cmd: 'voice', voice: v })
+  };
+}
+// Tela bloqueada: a página pode congelar e parar de mandar trechos. Antes disso, entrega um lote grande ao player nativo.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || V.engine?.kind !== 'kokoro' || !V.engine.voice || V.state === 'idle' || V.filling) return;
+  V.filling = true;
+  nextLines(300).then(l => { if (l.length && V.state !== 'idle') { V.ids.push(...l.map(x => x.id)); V.engine.add(l); } }).finally(() => V.filling = false);
+});
 function fillVoices() {
   const sel = $('#voiceSel'); sel.replaceChildren();
   if (!V.engine) { sel.hidden = true; return; }
@@ -857,7 +881,7 @@ function fillVoices() {
 }
 $('#voiceSel').onchange = e => {
   const k = V.engine?.kind;
-  if (k === 'claude') S.voice = e.target.value; else if (k === 'kokoro') S.kVoice = e.target.value; else S.webVoice = e.target.value;
+  if (k === 'claude') S.voice = e.target.value; else if (k === 'kokoro') { S.kVoice = e.target.value; V.engine.voice?.(S.kVoice); } else S.webVoice = e.target.value;
   saveS(); if (V.state !== 'idle') toast('A nova voz entra no próximo trecho.');
 };
 $('#rate').value = String(S.rate);
@@ -878,7 +902,7 @@ $('#stopBtn').onclick = () => V.engine?.stop();
   else {
     try {
       const h = await fetch('/tts/health').then(r => r.ok ? r.json() : null);
-      if (h?.ok && h.voices) { if (!h.voices[S.kVoice]) S.kVoice = h.default; V.engine = kokoroEngine(h.voices); }
+      if (h?.ok && h.voices) { if (!h.voices[S.kVoice]) S.kVoice = h.default; V.engine = window.webkit?.messageHandlers?.voice ? nativeEngine(h.voices) : kokoroEngine(h.voices); }
     } catch (e) {}
   }
   if (!V.engine && 'speechSynthesis' in window) { V.engine = webEngine(); speechSynthesis.addEventListener?.('voiceschanged', () => { if (R.book) fillVoices(); }); }

@@ -1,5 +1,4 @@
 import Foundation
-import KokoroPT
 import OSLog
 import WebKit
 
@@ -7,7 +6,7 @@ let log = Logger(subsystem: "br.dev.jorgesouza.readtome", category: "voz")
 
 /// "Servidor" interno em `readtome://app/`, com as mesmas rotas do server.py do Mac:
 /// `/` (a Estante), `GET /tts/health` e `POST /tts` {text, voice} → audio/wav.
-/// Assim a página usa o motor Kokoro que já tem, sem mudança.
+/// A voz é o Phonon (App/Voice.swift).
 final class LocalScheme: NSObject, WKURLSchemeHandler {
     static let scheme = "readtome"
     static let home = URL(string: "\(scheme)://app/")!
@@ -49,8 +48,11 @@ final class LocalScheme: NSObject, WKURLSchemeHandler {
                   let js = try? Data(contentsOf: url) else { return fail(task, 404, "jszip ausente") }
             respond(task, 200, js, "text/javascript; charset=utf-8")
         case ("GET", "/tts/health"):
-            let body: [String: Any] = ["ok": true, "voices": KokoroTTS.voices, "default": "pf_dora"]
-            respond(task, 200, (try? JSONSerialization.data(withJSONObject: body)) ?? Data(), "application/json")
+            // montado à mão: dicionário não guarda ordem, e o menu da página segue a ordem das chaves
+            let q = { (s: String) in String(decoding: (try? JSONEncoder().encode(s)) ?? Data("\"\"".utf8), as: UTF8.self) }
+            let voices = Voice.voices.map { "\(q($0)):\(q($0))" }.joined(separator: ",")
+            let body = "{\"ok\":true,\"voices\":{\(voices)},\"default\":\(q(Voice.defaultVoice))}"
+            respond(task, 200, Data(body.utf8), "application/json")
         case ("POST", "/tts"):
             synthesize(task)
         case ("GET", _) where path.hasPrefix("/picked/"):
@@ -76,7 +78,7 @@ final class LocalScheme: NSObject, WKURLSchemeHandler {
             return fail(task, 400, "texto vazio ou JSON inválido")
         }
         guard text.count <= Self.maxChars else { return fail(task, 400, "texto acima de \(Self.maxChars) caracteres") }
-        let voice = (json["voice"] as? String).flatMap { KokoroTTS.voices[$0] != nil ? $0 : nil } ?? "pf_dora"
+        let voice = (json["voice"] as? String).flatMap { Voice.voices.contains($0) ? $0 : nil } ?? Voice.defaultVoice
         let id = ObjectIdentifier(task)
         Voice.shared.wav(text: text, voice: voice, isCancelled: { [weak self] in
             DispatchQueue.main.sync { self?.cancelled.contains(id) ?? true }
