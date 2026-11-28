@@ -44,7 +44,23 @@ Na primeira leitura depois de instalar, o iPhone compila o modelo para o aparelh
 5. Na primeira vez, o iPhone pede para confiar no desenvolvedor: **Ajustes → Geral → VPN e Gerenciamento
    de Dispositivos → seu e-mail → Confiar**.
 
-Com a conta gratuita o app para de abrir depois de **7 dias**; basta rodar de novo pelo Xcode. Com a conta
+Com a conta gratuita o app para de abrir depois de **7 dias**; basta rodar de novo pelo Xcode, ou usar a renovação abaixo.
+
+### Renovar sem cabo (atalho do iPhone)
+
+`scripts/renovar.sh` assina o app com um perfil novo de 7 dias e reinstala no iPhone pela rede (iPhone no mesmo
+Wi-Fi do Mac, Mac ligado com a sessão aberta). No Terminal, basta rodá-lo. Pelo iPhone:
+
+1. No Mac: Ajustes → Geral → Compartilhamento → **Login Remoto** ligado; Tailscale no Mac e no iPhone.
+2. No app Atalhos: ação **Executar script via SSH** com host do Mac no Tailscale, porta 22, seu usuário,
+   autenticação **Chave SSH** e script `.../scripts/renovar.sh`; depois **Mostrar Resultado**.
+3. Libere a chave pública do atalho em `~/.ssh/authorized_keys` presa ao script:
+   `restrict,command="/caminho/scripts/renovar.sh" ssh-ed25519 AAAA... atalho-renovar-saga`
+4. Opcional: Automação semanal no Atalhos.
+
+Pelo SSH a conta da Apple do Xcode não fica disponível, então o script abre `scripts/renovar.command` no Terminal
+da sessão do Mac e devolve o resultado ao atalho. Histórico em `~/Library/Logs/saga-renovar.log`. Se aparecer
+"A compilação falhou", entre de novo na conta em Xcode → Settings → Accounts. Com a conta
 de desenvolvedor paga (US$ 99/ano) ele dura 1 ano e pode ir pelo TestFlight.
 
 ## Limitações conhecidas
