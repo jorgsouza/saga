@@ -51,12 +51,15 @@ Com a conta gratuita o app para de abrir depois de **7 dias**; basta rodar de no
 `scripts/renovar.sh` assina o app com um perfil novo de 7 dias e reinstala no iPhone pela rede (iPhone no mesmo
 Wi-Fi do Mac, Mac ligado com a sessão aberta). No Terminal, basta rodá-lo. Pelo iPhone:
 
-1. No Mac: Ajustes → Geral → Compartilhamento → **Login Remoto** ligado; Tailscale no Mac e no iPhone.
-2. No app Atalhos: ação **Executar script via SSH** com host do Mac no Tailscale, porta 22, seu usuário,
+1. No Mac: Ajustes → Geral → Compartilhamento → **Login Remoto** ligado.
+2. No app Atalhos: ação **Executar script via SSH** com host `<nome-do-mac>.local` (rede local; o Tailscale não
+   é necessário, porque a instalação já exige o iPhone no mesmo Wi-Fi do Mac), porta 22, seu usuário,
    autenticação **Chave SSH** e script `.../scripts/renovar.sh`; depois **Mostrar Resultado**.
 3. Libere a chave pública do atalho em `~/.ssh/authorized_keys` presa ao script:
    `restrict,command="/caminho/scripts/renovar.sh" ssh-ed25519 AAAA... atalho-renovar-saga`
-4. Opcional: Automação semanal no Atalhos.
+4. Opcional: Automação semanal no Atalhos (Hora do Dia → **Executar Atalho**). Para o Mac estar acordado
+   na hora: `sudo pmset repeat wakeorpoweron U 22:55:00` (domingo, 22:55), MacBook na tomada com a tampa
+   aberta e "Evitar repouso automático no adaptador" ligado em Ajustes → Bateria → Opções.
 
 Pelo SSH a conta da Apple do Xcode não fica disponível, então o script abre `scripts/renovar.command` no Terminal
 da sessão do Mac e devolve o resultado ao atalho. Histórico em `~/Library/Logs/saga-renovar.log`. Se aparecer
