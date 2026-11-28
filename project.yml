@@ -3,10 +3,12 @@ name: ReadToMe
 options:
   bundleIdPrefix: br.dev.jorgesouza
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "18.0"
 packages:
-  KokoroPT:
-    path: Packages/KokoroPT
+  # Phonon (Gradium): o runtime vem pronto do release; o modelo convertido fica em Resources/Models
+  xn-ptts:
+    url: https://github.com/gradium-ai/xn-ptts.git
+    exactVersion: 0.7.1
 targets:
   ReadToMe:
     type: application
@@ -18,20 +20,20 @@ targets:
         buildPhase: resources
       - path: App/Web/jszip.min.js
         buildPhase: resources
-      # pastas copiadas inteiras para o app (o KokoroTTS procura por estes nomes)
-      - path: Resources/espeak-ng-data
-        type: folder
+      - path: App/Web/saga-abertura.webp
         buildPhase: resources
-      - path: Resources/kokoro
+      # pasta copiada inteira (folder reference): o Phonon procura por "Models" e compila no aparelho
+      - path: Resources/Models
         type: folder
         buildPhase: resources
     dependencies:
-      - package: KokoroPT
+      - package: xn-ptts
+        product: ptts
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Estante Falante
-        UILaunchScreen: {}
+        CFBundleDisplayName: Saga
+        UILaunchScreen: {UIColorName: LaunchBG}  # mesma cor da arte de abertura, sem clarão branco
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         LSSupportsOpeningDocumentsInPlace: false
@@ -42,3 +44,5 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        EXCLUDED_ARCHS: x86_64  # o núcleo do Phonon só existe em arm64

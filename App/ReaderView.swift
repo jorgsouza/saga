@@ -10,6 +10,7 @@ struct ReaderView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(context.coordinator.scheme, forURLScheme: LocalScheme.scheme)
         config.userContentController.add(context.coordinator, name: "pickEpub")
+        config.userContentController.add(context.coordinator.voice, name: "voice")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.websiteDataStore = .default()  // livros e posição de leitura ficam salvos no app
@@ -21,6 +22,7 @@ struct ReaderView: UIViewRepresentable {
         web.isInspectable = true  // permite inspecionar pelo Safari do Mac
         #endif
         context.coordinator.web = web
+        context.coordinator.voice.web = web
         web.load(URLRequest(url: LocalScheme.home))
         return web
     }
@@ -32,6 +34,7 @@ struct ReaderView: UIViewRepresentable {
 /// O arquivo escolhido fica disponível em `readtome://app/picked/<id>` e a página o busca de lá.
 final class ReaderBridge: NSObject, WKScriptMessageHandler, UIDocumentPickerDelegate {
     let scheme = LocalScheme()
+    let voice = NativeVoice()
     weak var web: WKWebView?
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
